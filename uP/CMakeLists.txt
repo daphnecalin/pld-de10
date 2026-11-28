@@ -8,6 +8,7 @@ pico_sdk_init()
 add_executable(main
   src/main.cpp
   src/peripheral.cpp
+  src/render.cpp
   src/core/packet.cpp
   src/core/settings.cpp
   src/core/ui.cpp
