@@ -1,5 +1,5 @@
 // Created: 10/24/26
-// Updated: 10/26/26
+// Updated: 11/28/26
 #include "hardware/i2c.h"
 #include "pico/binary_info.h"
 #include "pico/stdlib.h"
@@ -7,41 +7,65 @@
 #include <stdio.h>
 
 #include "peripheral.h"
+#include "render.h"
 
-constexpr int DEBOUNCE_TIME_US = 40000;
+#include "core/menus.h"
+#include "core/settings.h"
+#include "core/ui.h"
 
 #include "core/waveform.h"
 #include "shapeRenderer/ShapeRenderer.h"
 #include "ssd1306.h"
-#include "textRenderer/TextRenderer.h"
 
 // more docs: https://ssd1306.harbys.me/
 
 /* *********************  Type Definitions  ************************/
 
-typedef enum state_t
+// physical button -> abstract menu input
+struct ButtonMap
 {
-  MENU,
-  ANALYZE,
-  SETTINGS
-} state_t;
-
-enum menu_items
-{
-  MENU_ANALYZE,
-  MENU_SETTINGS,
-  MENUITEM_CT
+  button_id btn;
+  ui::Input input;
 };
 
 /* *********************  Type Definitions  ************************/
 
 /* *********************  Global Variables  ************************/
 
-state_t state = MENU;
+// when the 6-button board arrives, add rows mapping confirm/back
+// to ui::Input::Select / ui::Input::Back
+constexpr ButtonMap BUTTONS[] = {
+    {BTN_UP, ui::Input::Up},
+    {BTN_DOWN, ui::Input::Down},
+    {BTN_LEFT, ui::Input::Left},
+    {BTN_RIGHT, ui::Input::Right},
+};
 
 /* *********************  Global Variables  ************************/
 
 /* *********************  Functions  ************************/
+
+// act on events the menu can't handle itself
+static void handle_event(ui::Event ev, ui::Settings &settings, ui::Menu &menu)
+{
+  switch (ev.type)
+  {
+  case ui::EventType::None:
+    break;
+
+  case ui::EventType::Action:
+    if (ev.id == ui::app::ACTION_RESET_SETTINGS)
+    {
+      settings.reset_defaults();
+      menu.mark_dirty(); // setting values on screen changed
+    }
+    break;
+
+  case ui::EventType::SettingChanged:
+    // TODO: push the new config to the FPGA once that exists
+    break;
+  }
+}
 
 /* *********************  Functions  ************************/
 
@@ -77,67 +101,36 @@ int main(void)
 
   int cursor_pos = 0;
   state_t next_state;
+  ui::Settings settings;
+  ui::Menu menu(ui::app::SCREENS, ui::app::SCREEN_COUNT, ui::app::SCREEN_MAIN,
+                settings, MENU_VISIBLE_ROWS);
 
   while (true)
   {
-    display.clear();
-
-    if (state == MENU)
+    for (const ButtonMap &b : BUTTONS)
     {
-      if (button_pressed(BTN_DOWN))
+      if (button_pressed(b.btn))
       {
-        cursor_pos = (cursor_pos + 1) % MENUITEM_CT;
-      }
-      if (button_pressed(BTN_UP))
-      {
-        printf("I am going up");
-        cursor_pos = (cursor_pos - 1 + MENUITEM_CT) % MENUITEM_CT;
-      }
-
-      if (cursor_pos == MENU_ANALYZE)
-      {
-        next_state = ANALYZE;
-      }
-      else if (cursor_pos == MENU_SETTINGS)
-      {
-
-        next_state = SETTINGS;
-      }
-
-      if (button_pressed(BTN_RIGHT))
-      {
-        printf("I am going right");
-        state = next_state;
-      }
-      else
-      {
-        drawText(&display, font_5x8, "Analyze\n", 10, 0);
-        drawText(&display, font_5x8, "Settings\n", 10, 10);
-
-        uint anchor_y = 10 * cursor_pos;
-        drawText(&display, font_5x8, ">", 0, anchor_y);
+        handle_event(menu.handle_input(b.input), settings, menu);
       }
     }
-    else if (state == ANALYZE)
+
+    // only redraw when something changed
+    if (menu.dirty())
     {
       waveform.draw(canvas);
       if (button_pressed(BTN_LEFT))
       {
         state = MENU;
       }
+      // TODO: remove once render_menu draws something
+      printf("[%s] cursor=%d\n", menu.title(), menu.cursor());
+
+      display.clear();
+      render_menu(display, menu);
+      display.sendBuffer(); // Send buffer to device and show on screen
+      menu.clear_dirty();
     }
-    else if (state == SETTINGS)
-    {
-      printf("%d", gpio_get(7));
-      drawText(&display, font_5x8, "I am the settings menu :)\n", 10, 0);
-      drawText(&display, font_5x8, "Press LEFT to go back\n", 10, 10);
-      if (button_pressed(BTN_LEFT))
-      {
-        printf("I am left");
-        state = MENU;
-      }
-    }
-    display.sendBuffer(); // Send buffer to device and show on screen
   }
 }
 
