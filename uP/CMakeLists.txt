@@ -11,6 +11,7 @@ add_executable(main
   src/core/packet.cpp
   src/core/settings.cpp
   src/core/ui.cpp
+  src/core/waveform.cpp
   src/core/menus.cpp)
 add_subdirectory(libraries/pico-ssd1306)
 target_link_libraries(main pico_stdlib pico_ssd1306 hardware_i2c hardware_spi)

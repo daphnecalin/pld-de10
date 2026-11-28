@@ -90,11 +90,50 @@ struct Event {
 };
 ```
 
-`Menu::handle_input()` returns an `Event`, then `main.cpp` switches on it.
+`Menu::handle_input()` returns an `Event`, which the desktop preview handles in `DisplayApp`.
 
 ## Custom screens
 
-to do later, getting basic screens working first
+The Analyze entry opens a fixed eight-sample CIN capture. Right opens it from
+Main. Read the samples from left to right: low, low, high, high, low, high,
+low, low. Left returns to Main with Analyze selected. Reopening Analyze shows
+the same capture. The demo works with the display and buttons alone.
+
+The firmware keeps its MENU / ANALYZE / SETTINGS loop in `main.cpp` and draws `WaveformScreen` directly in ANALYZE. The desktop preview registers the same viewer with the menu backend through `DisplayApp`. Both load the same demo packets. The screen reads the one-bit CIN record
+(signal ID 2) from each packet. Its eight-slot history drops the oldest sample
+when full. A missing or wrong-width CIN record leaves a gap marked `?`.
+The drawing code uses sample order for horizontal spacing.
+
+### Running the viewer tests
+
+For using the screen emulator, use the Visual Studio CMake generator from
+the repository root:
+
+```powershell
+cmake -S uP/test -B uP/build-test
+cmake --build uP/build-test --config Debug --target preview
+.\uP\build-test\Debug\preview.exe
+```
+
+The preview opens on Main. Right selects Analyze, Left goes back, and Up/Down
+move the menu cursor. The window scales the 128×64 image by whole pixels and
+uses the firmware's 5×8 font. Changes to the menu or waveform take effect
+after closing the preview, rebuilding the target, and reopening it.
+
+From the repository root with CMake and a C++17 compiler:
+
+```sh
+cmake -S uP/test -B uP/build-test -DCMAKE_BUILD_TYPE=Debug
+cmake --build uP/build-test --config Debug --target test_ui test_waveform
+ctest --test-dir uP/build-test -C Debug -R "^(test_ui|test_waveform)$" --output-on-failure
+```
+
+These targets run on the host without the Pico SDK or generated SPI fixtures.
+`test_waveform` drives the desktop preview app with the shared waveform renderer and checks the plotted
+pixels, redraw state, and menu selection on two round trips. For a board
+smoke test, build and flash the firmware as described in [uP setup](up.md),
+press Right from Main, check that CIN has a two-sample high pulse followed
+by a one-sample high pulse, and press Left to return.
 
 ## Navigation
 
@@ -131,7 +170,7 @@ class Menu {
 };
 ```
 
-## Main loop shape
+## Menu backend loop (desktop preview)
 
 ```
 read button -> map to ui::Input -> ev = menu.handle_input(in)
