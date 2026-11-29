@@ -6,10 +6,10 @@
 // Default Raspberry Pi Pico SPI0 wiring. Override these definitions in the
 // board project if the backpack PCB uses different GPIOs.
 #ifndef PLD_SPI_MISO_PIN
-#define PLD_SPI_MISO_PIN 16
+#define PLD_SPI_MISO_PIN 20
 #endif
 #ifndef PLD_SPI_CS_PIN
-#define PLD_SPI_CS_PIN 17
+#define PLD_SPI_CS_PIN 25
 #endif
 #ifndef PLD_SPI_SCK_PIN
 #define PLD_SPI_SCK_PIN 18
@@ -18,19 +18,19 @@
 #define PLD_SPI_MOSI_PIN 19
 #endif
 #ifndef PLD_DATA_READY_PIN
-#define PLD_DATA_READY_PIN 20
+#define PLD_DATA_READY_PIN 24
 #endif
 #ifndef PLD_COMMAND_DONE_PIN
-#define PLD_COMMAND_DONE_PIN 21
+#define PLD_COMMAND_DONE_PIN 26
 #endif
 #ifndef PLD_COMMAND_STATUS0_PIN
-#define PLD_COMMAND_STATUS0_PIN 22
+#define PLD_COMMAND_STATUS0_PIN 27
 #endif
 #ifndef PLD_COMMAND_STATUS1_PIN
-#define PLD_COMMAND_STATUS1_PIN 23
+#define PLD_COMMAND_STATUS1_PIN 28
 #endif
 #ifndef PLD_COMMAND_STATUS2_PIN
-#define PLD_COMMAND_STATUS2_PIN 24
+#define PLD_COMMAND_STATUS2_PIN 29
 #endif
 
 namespace transfer

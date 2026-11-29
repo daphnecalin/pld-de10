@@ -73,9 +73,6 @@ namespace transfer
 
     packet::Frame spi_receive(void)
     {
-        while (!data_ready_flag)
-            tight_loop_contents();
-
         packet::Frame tx{};
         packet::Frame rx{};
         select_fpga();

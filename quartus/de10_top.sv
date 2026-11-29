@@ -6,7 +6,7 @@ module de10_top (
     // input logic s_l, // (tied to true)
     // input logic cin, // (tied to false)
 
-    input logic [1:0] input_data, // upper 2 bits are hardcoded to 0
+    input logic [2:0] input_data, // upper bit is hardcoded to 0
     input logic [1:0] msa,
     input logic [1:0] msb,
     input logic [2:0] msc,
@@ -36,7 +36,7 @@ module de10_top (
         .lab_clk(lab_clk),
         .s_l(1'b0),
         .cin(1'b0),
-        .input_data({2'b00, input_data}),
+        .input_data({1'b0, input_data}),
         .msa(msa),
         .msb(msb),
         .msc(msc),

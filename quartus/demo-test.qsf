@@ -64,8 +64,20 @@ set_location_assignment PIN_C12 -to msb[1]
 set_location_assignment PIN_A12 -to msc[0]
 set_location_assignment PIN_B12 -to msc[1]
 set_location_assignment PIN_A13 -to msc[2]
-set_location_assignment PIN_A14 -to rst_n
+set_location_assignment PIN_A7 -to rst_n
 set_location_assignment PIN_B8 -to lab_clk
-set_location_assignment PIN_F15 -to input_data[1]
-set_location_assignment PIN_B14 -to input_data[0]
+set_location_assignment PIN_F15 -to input_data[2]
+set_location_assignment PIN_B14 -to input_data[1]
+set_location_assignment PIN_A14 -to input_data[0]
+set_location_assignment PIN_AB5 -to spi_miso
+set_location_assignment PIN_AB6 -to spi_mosi
+set_location_assignment PIN_AB7 -to spi_clk
+set_location_assignment PIN_AB8 -to spi_cs_n
+set_location_assignment PIN_AA12 -to command_status[0]
+set_location_assignment PIN_AB9 -to data_ready
+set_location_assignment PIN_Y10 -to command_status[2]
+set_location_assignment PIN_AA11 -to command_status[1]
+set_location_assignment PIN_AB17 -to command_done
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to *
+set_location_assignment PIN_P11 -to clk_50
 set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top
