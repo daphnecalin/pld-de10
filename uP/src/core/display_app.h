@@ -12,6 +12,7 @@ public:
     DisplayApp(const DisplayApp&) = delete;
     DisplayApp& operator=(const DisplayApp&) = delete;
 
+    void append(const packet::Packet& packet);
     void handle_input(Input input);
     bool dirty() const { return menu_.dirty(); }
     void draw(Canvas& canvas);

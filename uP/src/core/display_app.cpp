@@ -3,8 +3,12 @@
 namespace ui::app {
 
 DisplayApp::DisplayApp() : menu_(SCREENS, SCREEN_COUNT, SCREEN_MAIN, settings_, 5) {
-    load_demo_capture(waveform_);
+
     menu_.register_custom(SCREEN_ANALYZE, &waveform_);
+}
+
+void DisplayApp::append(const packet::Packet& packet) {
+    if (waveform_.append(packet) && menu_.current_screen() == SCREEN_ANALYZE) menu_.mark_dirty();
 }
 
 void DisplayApp::handle_input(Input input) {

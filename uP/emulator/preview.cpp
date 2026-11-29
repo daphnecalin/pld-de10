@@ -55,8 +55,36 @@ private:
 ui::app::DisplayApp app;
 Screen screen;
 
+// Deterministic RALU example. CIN rises on sample 5 of each eight;
+// reg_a changes from 3 to A on sample 6.
+void advance_demo() {
+    static std::uint16_t sequence = 0;
+    ++sequence;
+    const unsigned phase = (sequence - 1u) % 8;
+    const unsigned a = phase < 5 ? 3 : 10;
+    const unsigned b = phase / 2;
+    const unsigned cin = phase >= 4 && phase <= 6;
+    const unsigned sum = a + b + cin;
+    const unsigned values[] = {1, phase / 4, cin, sum >> 4, phase, phase % 4,
+                               b, phase, a, b, sum & 15, a & b, a | b, (a + b) & 15};
+    constexpr unsigned widths[] = {1,1,1,1,4,2,2,3,4,4,4,4,4,4};
+    packet::Packet packet{};
+    packet.sequence_number = sequence;
+    packet.signal_count = 14;
+    for (uint8_t id = 0; id < packet.signal_count; ++id)
+        packet.signals[id] = {id, static_cast<uint8_t>(widths[id]), values[id]};
+    app.append(packet);
+}
+
 LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM key, LPARAM detail) {
     switch (message) {
+    case WM_CREATE:
+        for (int i = 0; i < 8; ++i) advance_demo();
+        return SetTimer(window, 1, 500, nullptr) ? 0 : -1;
+    case WM_TIMER:
+        advance_demo();
+        if (app.dirty()) InvalidateRect(window, nullptr, FALSE);
+        return 0;
     case WM_KEYDOWN: {
         if (detail & (1L << 30)) return 0; // One press per key-down, like a board button.
         ui::Input input;
@@ -115,7 +143,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int show) {
     if (!RegisterClassW(&cls)) return 1;
     RECT bounds{0, 0, width * initial_scale, height * initial_scale};
     AdjustWindowRect(&bounds, WS_OVERLAPPEDWINDOW, FALSE);
-    HWND window = CreateWindowW(cls.lpszClassName, L"DE10 display preview | Arrow keys: Up, Down, Right/select, Left/back",
+    HWND window = CreateWindowW(cls.lpszClassName, L"DE10 display preview (simulated packets) | Arrow keys: Up, Down, Right/select, Left/back",
                                 WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
                                 bounds.right - bounds.left, bounds.bottom - bounds.top,
                                 nullptr, nullptr, instance, nullptr);

@@ -8,6 +8,7 @@
 
 #include "peripheral.h"
 #include "render.h"
+#include "transfer.h"
 
 #include "core/menus.h"
 #include "core/settings.h"
@@ -96,17 +97,21 @@ int main(void)
       pico_ssd1306::SSD1306(I2C_PORT, 0x3C, pico_ssd1306::Size::W128xH64);
 
   DisplayCanvas canvas(display);
-  ui::app::WaveformScreen waveform;
-  ui::app::load_demo_capture(waveform);
+  static ui::app::WaveformScreen waveform;
+  transfer::spi_setup();
 
-  int cursor_pos = 0;
-  state_t next_state;
   ui::Settings settings;
   ui::Menu menu(ui::app::SCREENS, ui::app::SCREEN_COUNT, ui::app::SCREEN_MAIN,
                 settings, MENU_VISIBLE_ROWS);
 
+  menu.register_custom(ui::app::SCREEN_ANALYZE, &waveform);
+  uint64_t next_refresh_us = 0;
   while (true)
   {
+    if (const auto packet = transfer::poll_packet()) {
+      if (waveform.append(*packet) && menu.current_screen() == ui::app::SCREEN_ANALYZE)
+        menu.mark_dirty();
+    }
     for (const ButtonMap &b : BUTTONS)
     {
       if (button_pressed(b.btn))
@@ -116,19 +121,15 @@ int main(void)
     }
 
     // only redraw when something changed
-    if (menu.dirty())
+    if (menu.dirty() && time_us_64() >= next_refresh_us)
     {
-      waveform.draw(canvas);
-      if (button_pressed(BTN_LEFT))
-      {
-        state = MENU;
-      }
-      // TODO: remove once render_menu draws something
-      printf("[%s] cursor=%d\n", menu.title(), menu.cursor());
-
       display.clear();
-      render_menu(display, menu);
-      display.sendBuffer(); // Send buffer to device and show on screen
+      if (menu.current_screen() == ui::app::SCREEN_ANALYZE)
+        waveform.draw(canvas);
+      else
+        render_menu(display, menu);
+      display.sendBuffer();
+      next_refresh_us = time_us_64() + 75000;
       menu.clear_dirty();
     }
   }

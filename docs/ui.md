@@ -94,16 +94,27 @@ struct Event {
 
 ## Custom screens
 
-The Analyze entry opens a fixed eight-sample CIN capture. Right opens it from
-Main. Read the samples from left to right: low, low, high, high, low, high,
-low, low. Left returns to Main with Analyze selected. Reopening Analyze shows
-the same capture. The demo works with the display and buttons alone.
+Analyze lists the IDs seen in the last 32 snapshots, ordered by ID, with five
+rows per page. Known RALU IDs use lab names. Other IDs have numeric labels.
+Right opens a trace. Up/Down on the list changes channels; on a trace it changes
+scale (1, 2 or 4 captured samples per division). One screen spans eight divisions.
+Right on a trace toggles Hold. Hold pins all channels together while live capture
+continues. Left returns to the list; leaving Analyze releases Hold.
 
-The firmware keeps its MENU / ANALYZE / SETTINGS loop in `main.cpp` and draws `WaveformScreen` directly in ANALYZE. The desktop preview registers the same viewer with the menu backend through `DisplayApp`. Both load the same demo packets. The screen reads the one-bit CIN record
-(signal ID 2) from each packet. Its eight-slot history drops the oldest sample
-when full. A missing or wrong-width CIN record leaves a gap marked `?`.
-The drawing code uses sample order for horizontal spacing.
+Single-bit traces show digital levels. Bus traces show stable runs in hex when
+the label fits. The header shows the most recent value for that channel in the
+displayed capture and the ending packet number. A mid-height dash means a missing
+signal. A short tick above the trace marks a sequence discontinuity; the plot
+allocates equal space to each received snapshot. FPGA capture time is unavailable.
 
+Firmware polls DATA_READY even on Main and in Settings. The read-only SPI0 path
+uses the main branch telemetry defaults: MISO GP16, CS GP17, SCK GP18, MOSI GP19,
+DATA_READY GP20, mode 0 at 1 MHz. Check these against the physical backpack.
+Each valid parsed frame enters the live ring once; adjacent duplicate sequence
+numbers are ignored. Menu input and redraw run in the foreground loop.
+The preview uses the same viewer with a deterministic 14-channel software
+source at two packets per second. In each eight-sample cycle CIN rises at slot
+5, and reg_a changes from hex 3 to A at slot 6.
 ### Running the viewer tests
 
 For using the screen emulator, use the Visual Studio CMake generator from
@@ -130,10 +141,7 @@ ctest --test-dir uP/build-test -C Debug -R "^(test_ui|test_waveform)$" --output-
 
 These targets run on the host without the Pico SDK or generated SPI fixtures.
 `test_waveform` drives the desktop preview app with the shared waveform renderer and checks the plotted
-pixels, redraw state, and menu selection on two round trips. For a board
-smoke test, build and flash the firmware as described in [uP setup](up.md),
-press Right from Main, check that CIN has a two-sample high pulse followed
-by a one-sample high pulse, and press Left to return.
+pixels, scale, missing signals, sequence rollover, and held versus live history. For a board check, flash the firmware, connect the FPGA, and compare a known input change with its signal trace. Without FPGA frames, Analyze shows Waiting for signals.
 
 ## Navigation
 

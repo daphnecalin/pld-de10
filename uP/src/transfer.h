@@ -2,10 +2,7 @@
 #include "core/packet.h"
 
 namespace transfer {
-    // set up spi peripheral on gpios
-    void spi_setup(void);
-    // interrupt handler?
-    void data_ready(void);
-    // receive frame over spi line after interrupt handler
-    packet::Frame spi_receive(void);
+void spi_setup();
+// Returns immediately when DATA_READY is low. Invalid frames are discarded.
+std::optional<packet::Packet> poll_packet();
 }

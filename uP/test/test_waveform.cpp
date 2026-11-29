@@ -33,65 +33,84 @@ struct TestCanvas : ui::app::Canvas {
 };
 }
 
-TEST_CASE("Main -> Analyze draws the known CIN trace -> Left restores Main") {
-    ui::app::DisplayApp app;
-    TestCanvas main;
-    REQUIRE(app.dirty());
-    app.draw(main);
-    const std::vector<std::string> main_labels{"Main", ">", "Analyze", "Settings"};
-    CHECK(main.labels == main_labels);
-    CHECK_FALSE(app.dirty());
-
-    for (int visit = 0; visit < 2; ++visit) {
-        app.handle_input(ui::Input::Right);
-        REQUIRE(app.dirty());
-        TestCanvas analyze;
-        app.draw(analyze);
-        const std::vector<std::string> analyze_labels{"Analyze / Demo", "Left: Back", "CIN"};
-        CHECK(analyze.labels == analyze_labels);
-        decltype(analyze.pixels) expected{};
-        for (int x = 32; x < 128; ++x) {
-            const bool high = (x >= 56 && x < 80) || (x >= 92 && x < 104);
-            expected[high ? 22 : 40][x] = true;
-        }
-        for (int edge : {56, 80, 92, 104})
-            for (int y = 22; y <= 40; ++y)
-                expected[y][edge] = true;
-        CHECK(analyze.pixels == expected);
-        CHECK_FALSE(app.dirty());
-
-        app.handle_input(ui::Input::Left);
-        REQUIRE(app.dirty());
-        TestCanvas back;
-        app.draw(back);
-        CHECK(back.labels == main.labels);
-        CHECK(back.pixels == main.pixels);
-    }
+namespace {
+TestCanvas draw(ui::app::DisplayApp& app) {
+    TestCanvas c;
+    app.draw(c);
+    return c;
+}
+bool has(const TestCanvas& c, const char* text) {
+    return std::find(c.labels.begin(), c.labels.end(), text) != c.labels.end();
+}
+packet::Packet sample(uint16_t seq) {
+    packet::Packet p{};
+    p.sequence_number = seq;
+    p.signal_count = 2;
+    p.signals[0] = {8, 4, seq >= 6 ? 10u : 3u};
+    p.signals[1] = {2, 1, seq >= 5 ? 1u : 0u};
+    return p;
+}
 }
 
-TEST_CASE("The waveform represents missing CIN as unknown and scrolls out the oldest sample") {
-    ui::app::WaveformScreen screen;
-    TestCanvas empty;
-    screen.draw(empty);
-    CHECK(std::count(empty.labels.begin(), empty.labels.end(), "Waiting for samples") == 1);
+TEST_CASE("Hold compares CIN and reg_a across a live buffer rollover") {
+    using ui::Input;
+    ui::app::DisplayApp app;
+    draw(app);
+    for (uint16_t i = 1; i <= 8; ++i) app.append(sample(i));
+    CHECK_FALSE(app.dirty()); // acquisition on Main is independent of refresh
+    app.handle_input(Input::Right);
+    REQUIRE(has(draw(app), "Signals / LIVE"));
+    app.handle_input(Input::Right);
+    auto cin = draw(app);
+    REQUIRE(has(cin, "LIVE 1 samp/div #8"));
+    CHECK(cin.pixels[35][64]); // sample 5 edge
+    CHECK(cin.pixels[43][63]);
+    CHECK(cin.pixels[28][65]);
 
-    packet::Packet packet{};
-    packet.signal_count = 2;
-    packet.signals[0] = {3, 1, 1};
-    packet.signals[1] = {2, 1, 0};
-    screen.append(packet);
-    packet.signal_count = 1; // Only COUT survives in this snapshot.
-    screen.append(packet);
-    packet.signal_count = 2;
-    packet.signals[1].value = 1;
-    for (unsigned i = 0; i < 7; ++i) screen.append(packet);
+    app.handle_input(Input::Right);
+    draw(app);
+    for (uint16_t i = 9; i <= 48; ++i) app.append(sample(i));
+    CHECK_FALSE(app.dirty());
+    app.handle_input(Input::Left);
+    CHECK(has(draw(app), "Signals / HOLD"));
+    app.handle_input(Input::Down);
+    app.handle_input(Input::Right);
+    const auto bus = draw(app);
+    CHECK(has(bus, "HOLD 1 samp/div #8"));
+    CHECK(has(bus, "reg_a  A"));
+    CHECK(has(bus, "3"));
+    CHECK(has(bus, "A"));
+    CHECK(bus.pixels[35][80]); // sample 6 boundary
+    CHECK_FALSE(bus.pixels[35][79]);
+    app.handle_input(Input::Down);
+    CHECK(draw(app).pixels[35][40]); // same transition at twice the scale
+    app.handle_input(Input::Down);
+    CHECK(has(draw(app), "HOLD 4 samp/div #8"));
+    app.handle_input(Input::Right);
+    CHECK(has(draw(app), "LIVE 4 samp/div #48"));
+    app.handle_input(Input::Left);
+    app.handle_input(Input::Left);
+    CHECK(has(draw(app), "Main"));
+}
 
-    TestCanvas capture;
-    screen.draw(capture);
-    CHECK(std::count(capture.labels.begin(), capture.labels.end(), "?") == 1);
-    CHECK_FALSE(capture.pixels[22][32]);
-    CHECK_FALSE(capture.pixels[40][32]);
-    CHECK_FALSE(capture.pixels[30][44]); // No fabricated edge across the gap.
-    CHECK(capture.pixels[22][44]);
-    CHECK(capture.pixels[22][127]);
+TEST_CASE("Absent signals, unknown IDs, sequence rollover, gaps and retries") {
+    using ui::Input;
+    ui::app::DisplayApp app;
+    app.handle_input(Input::Right);
+    CHECK(has(draw(app), "Waiting for signals"));
+    app.append(sample(65535));
+    auto missing = sample(0);
+    missing.signals[1] = {42, 1, 0};
+    app.append(missing);
+    CHECK(has(draw(app), "ID 42"));
+    app.handle_input(Input::Right);
+    CHECK(has(draw(app), "CIN  ?"));
+    app.append(sample(0));
+    CHECK_FALSE(app.dirty());
+    app.append(sample(3));
+    auto trace = draw(app);
+    CHECK(trace.pixels[35][16]); // absent CIN
+    CHECK_FALSE(trace.pixels[21][16]); // wrap is contiguous
+    CHECK(trace.pixels[21][32]); // visible sequence discontinuity
+    CHECK_FALSE(trace.pixels[35][32]); // no invented CIN edge
 }
